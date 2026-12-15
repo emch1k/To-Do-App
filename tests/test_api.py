@@ -59,3 +59,85 @@ class ApiTest(unittest.IsolatedAsyncioTestCase):
             result = await self.client.post("/auth/register", json=data)
             self.assertEqual(result.status_code, code)
         self.assertEqual((await self.client.get("/health")).status_code, 200)
+
+    async def request(self, method, url, code=200, **body):
+        response = await self.client.request(method, url, json=body or None)
+        self.assertEqual(response.status_code, code, response.text)
+        if response.content:
+            return response.json()
+
+    async def test_categories(self):
+        call = self.request
+        await call("POST", "/categories", 422, name=" ")
+        await call("POST", "/categories", 201, name="Дом")
+        await call("POST", "/categories", 409, name=" Дом ")
+        await call("PATCH", "/categories/1", name="Работа")
+        self.assertEqual(await call("GET", "/categories"),
+                         [{"id": 1, "name": "Работа"}])
+        await call("POST", "/tasks", 201, title="Письмо", category_id=1)
+        await call("DELETE", "/categories/1", 204)
+        self.assertIsNone((await call("GET", "/tasks/1"))["category_id"])
+
+    async def test_task_lifecycle(self):
+        call = self.request
+        task = await call("POST", "/tasks", 201, title="Прочитать статью")
+        self.assertFalse(task["done"])
+        url = f"/tasks/{task['id']}"
+        title = "O'Reilly — SQL"
+        await call("PATCH", url, title=title, description="Глава 2")
+        self.assertEqual((await call("GET", url))["title"], title)
+        for done in [True, True, False]:
+            await call("PATCH", url + "/status", done=done)
+            task = await call("GET", url)
+            self.assertEqual(task["completed_at"] is not None, done)
+        await call("DELETE", url, 204)
+        await call("GET", url, 404)
+
+    async def test_filters_and_order(self):
+        call = self.request
+        await call("POST", "/categories", 201, name="Учёба")
+        await call("POST", "/tasks", 201, title="А", priority=1, category_id=1)
+        await call("POST", "/tasks", 201, title="Б", priority=5,
+                   due_at="2030-01-02T10:00:00+03:00")
+        await call("POST", "/tasks", 201, title="В", category_id=1,
+                   due_at="2030-01-01T10:00:00Z")
+        await call("PATCH", "/tasks/1/status", done=True)
+        for query, ids in [
+            ("sort=priority", [2, 3, 1]), ("sort=due_at", [3, 2, 1]),
+            ("done=false&category_id=1", [3]), ("done=true", [1]),
+            ("sort=priority&limit=1&offset=1", [3]), ("offset=10", []),
+        ]:
+            rows = await call("GET", "/tasks?" + query)
+            self.assertEqual([row["id"] for row in rows], ids)
+
+    async def test_access(self):
+        call = self.request
+        await call("POST", "/categories", 201, name="Личное")
+        await call("POST", "/tasks", 201, title="Купить чай")
+        await self.signup("other")
+        self.assertEqual(await call("GET", "/tasks"), [])
+        self.assertEqual(await call("GET", "/categories"), [])
+        await call("GET", "/tasks/1", 404)
+        await call("PATCH", "/tasks/1", 404, priority=5)
+        await call("PATCH", "/tasks/1/status", 404, done=True)
+        await call("DELETE", "/tasks/1", 404)
+        await call("POST", "/tasks", 404, title="Тест", category_id=1)
+        await call("DELETE", "/categories/1", 404)
+        self.client.headers.clear()
+        await call("GET", "/tasks", 401)
+        self.client.headers["Authorization"] = "Bearer " + self.tokens["refresh_token"]
+        await call("GET", "/tasks", 401)
+
+    async def test_validation(self):
+        call = self.request
+        for query in ["limit=0", "limit=101", "offset=-1", "sort=unknown"]:
+            await call("GET", "/tasks?" + query, 422)
+        for data in [
+            {"title": " "}, {"title": "A" * 201}, {"priority": 6},
+            {"priority": True}, {"user_id": 1}, {"due_at": "2027-01-01"},
+        ]:
+            await call("POST", "/tasks", 422, **({"title": "A"} | data))
+        await call("POST", "/tasks", 201, title="A" * 200)
+        await call("PATCH", "/tasks/1", 422, title=None)
+        await call("PATCH", "/tasks/1/status", 422, done="yes")
+        await call("GET", "/tasks/0", 422)

@@ -30,3 +30,24 @@ class Category(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     name: Mapped[str]
+
+
+class Task(Base):
+    __tablename__ = "tasks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    category_id: Mapped[int | None] = mapped_column(
+        ForeignKey("categories.id", ondelete="SET NULL"), index=True
+    )
+    title: Mapped[str]
+    description: Mapped[str]
+    priority: Mapped[int]
+    due_at: Mapped[int | None]
+    created_at: Mapped[int]
+    completed_at: Mapped[int | None]
+
+    @property
+    def done(self):
+        # Одного времени завершения достаточно, чтобы восстановить статус.
+        return self.completed_at is not None
