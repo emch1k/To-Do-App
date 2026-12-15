@@ -10,8 +10,12 @@ from app.models.tables import Token, User
 
 
 def register(db, data):
-    user = User(login=data.login.lower(), first_name=data.first_name,
-                last_name=data.last_name, password_hash=password_hash(data.password))
+    user = User(
+        login=data.login.lower(),
+        first_name=data.first_name,
+        last_name=data.last_name,
+        password_hash=password_hash(data.password),
+    )
     db.add(user)
     try:
         db.flush()

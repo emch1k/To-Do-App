@@ -11,8 +11,8 @@ def estimate(db, user_id, category_id):
     )
     if category_id is not None:
         history = history.where(Task.category_id == category_id)
-    durations = db.scalars(history.order_by(Task.completed_at.desc(), Task.id.desc())
-                           .limit(50)).all()
+    recent = history.order_by(Task.completed_at.desc(), Task.id.desc())
+    durations = db.scalars(recent.limit(50)).all()
     return {
         "sample_size": len(durations),
         "estimated_seconds": median(durations) if durations else None,

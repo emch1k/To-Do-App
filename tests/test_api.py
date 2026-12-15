@@ -50,7 +50,8 @@ class ApiTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await post("/auth/refresh", json=data)).status_code, 401)
         for password, code in [("example123", 401), ("newpass123", 200)]:
             data = {"login": "nikita", "password": password}
-            self.assertEqual((await post("/auth/login", json=data)).status_code, code)
+            response = await post("/auth/login", json=data)
+            self.assertEqual(response.status_code, code)
 
     async def test_registration(self):
         data = dict(login="NIKITA", first_name="А", last_name="Б")
@@ -125,7 +126,8 @@ class ApiTest(unittest.IsolatedAsyncioTestCase):
         await call("DELETE", "/categories/1", 404)
         self.client.headers.clear()
         await call("GET", "/tasks", 401)
-        self.client.headers["Authorization"] = "Bearer " + self.tokens["refresh_token"]
+        token = self.tokens["refresh_token"]
+        self.client.headers["Authorization"] = "Bearer " + token
         await call("GET", "/tasks", 401)
 
     async def test_validation(self):
@@ -158,3 +160,39 @@ class ApiTest(unittest.IsolatedAsyncioTestCase):
                          {"sample_size": 3, "estimated_seconds": 30})
         await self.signup("another")
         self.assertEqual((await call("GET", "/forecast"))["sample_size"], 0)
+
+    async def test_reminder_window(self):
+        from unittest.mock import AsyncMock
+
+        from app.services.reminders import notify
+
+        redis = AsyncMock()
+        redis.set.side_effect = [True, False]
+        call = self.request
+        await call("POST", "/tasks", 201, title="Проверка",
+                   due_at="2030-01-01T00:00:00Z")
+        deadline = 1893456000
+        await notify(redis, deadline - 901)
+        redis.set.assert_not_awaited()
+        await notify(redis, deadline - 900)
+        redis.set.assert_awaited_once_with(
+            f"reminder:1:1:{deadline}", "1", nx=True, ex=901
+        )
+        await notify(redis, deadline - 885)
+        await call("PATCH", "/tasks/1/status", done=True)
+        await notify(redis, deadline)
+        self.assertEqual(redis.set.await_count, 2)
+        redis.publish.assert_awaited_once()
+
+    async def test_invalid_password_change_and_expired_access(self):
+        from unittest.mock import patch
+
+        call = self.request
+        await call("PATCH", "/auth/password", 403,
+                   old_password="notright", new_password="different")
+        await call("PATCH", "/auth/password", 422,
+                   old_password="example123", new_password="example123")
+        with patch("app.services.accounts.time", return_value=10**11):
+            await call("GET", "/tasks", 401)
+            await call("POST", "/auth/refresh", 401,
+                       refresh_token=self.tokens["refresh_token"])
