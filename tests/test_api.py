@@ -141,3 +141,20 @@ class ApiTest(unittest.IsolatedAsyncioTestCase):
         await call("PATCH", "/tasks/1", 422, title=None)
         await call("PATCH", "/tasks/1/status", 422, done="yes")
         await call("GET", "/tasks/0", 422)
+
+    async def test_forecast(self):
+        from unittest.mock import patch
+
+        call = self.request
+        self.assertIsNone((await call("GET", "/forecast"))["estimated_seconds"])
+        await call("POST", "/categories", 201, name="Проект")
+        with patch("app.services.tasks.time", return_value=1700000000) as clock:
+            for i, seconds in enumerate([10, 30, 5000], start=1):
+                clock.return_value = 1700000000
+                await call("POST", "/tasks", 201, title=str(i), category_id=1)
+                clock.return_value += seconds
+                await call("PATCH", f"/tasks/{i}/status", done=True)
+        self.assertEqual(await call("GET", "/forecast?category_id=1"),
+                         {"sample_size": 3, "estimated_seconds": 30})
+        await self.signup("another")
+        self.assertEqual((await call("GET", "/forecast"))["sample_size"], 0)

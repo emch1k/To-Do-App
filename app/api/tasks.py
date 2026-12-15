@@ -8,7 +8,7 @@ from app.models.tables import Category, Task
 from app.schemas.tasks import (
     CategoryIn, CategoryOut, Status, TaskIn, TaskOut, TaskPatch,
 )
-from app.services import tasks
+from app.services import forecast, tasks
 
 router = APIRouter()
 ItemId = Annotated[int, Path(gt=0, le=2**63 - 1)]
@@ -71,3 +71,11 @@ async def change_status(task_id: ItemId, data: Status, user_id: UserId):
 @router.delete("/tasks/{task_id}", status_code=204)
 async def delete_task(task_id: ItemId, user_id: UserId):
     await run(tasks.remove, Task, user_id, task_id)
+
+
+@router.get("/forecast")
+async def forecast_duration(
+    user_id: UserId,
+    category_id: int | None = Query(None, gt=0, le=2**63 - 1),
+):
+    return await run(forecast.estimate, user_id, category_id)
