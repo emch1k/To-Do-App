@@ -20,7 +20,8 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
-    op.create_table('tasks',
+    op.create_table(
+        'tasks',
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('user_id', sa.Integer(), nullable=False),
         sa.Column('category_id', sa.Integer(), nullable=True),
@@ -30,12 +31,18 @@ def upgrade() -> None:
         sa.Column('due_at', sa.Integer(), nullable=True),
         sa.Column('created_at', sa.Integer(), nullable=False),
         sa.Column('completed_at', sa.Integer(), nullable=True),
-        sa.ForeignKeyConstraint(['category_id'], ['categories.id'], ondelete='SET NULL'),
+        sa.ForeignKeyConstraint(
+            ['category_id'], ['categories.id'], ondelete='SET NULL'
+        ),
         sa.ForeignKeyConstraint(['user_id'], ['users.id'], ),
         sa.PrimaryKeyConstraint('id')
     )
-    op.create_index(op.f('ix_tasks_category_id'), 'tasks', ['category_id'], unique=False)
-    op.create_index(op.f('ix_tasks_user_id'), 'tasks', ['user_id'], unique=False)
+    op.create_index(
+        op.f('ix_tasks_category_id'), 'tasks', ['category_id'], unique=False
+    )
+    op.create_index(
+        op.f('ix_tasks_user_id'), 'tasks', ['user_id'], unique=False
+    )
 
 
 def downgrade() -> None:

@@ -25,7 +25,9 @@ async def create_category(data: CategoryIn, user_id: UserId):
 
 
 @router.patch("/categories/{category_id}", response_model=CategoryOut)
-async def rename_category(category_id: ItemId, data: CategoryIn, user_id: UserId):
+async def rename_category(
+    category_id: ItemId, data: CategoryIn, user_id: UserId,
+):
     return await run(tasks.save_category, user_id, data.name, category_id)
 
 

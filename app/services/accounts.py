@@ -28,8 +28,12 @@ def issue_tokens(db, user_id):
     tokens = {"token_type": "bearer"}
     for kind, lifetime in [("access", 900), ("refresh", 604800)]:
         value = secrets.token_urlsafe(32)
-        db.add(Token(digest=digest(value), user_id=user_id,
-                     refresh=kind == "refresh", expires_at=int(time()) + lifetime))
+        db.add(Token(
+            digest=digest(value),
+            user_id=user_id,
+            refresh=kind == "refresh",
+            expires_at=int(time()) + lifetime,
+        ))
         tokens[f"{kind}_token"] = value
     return tokens
 

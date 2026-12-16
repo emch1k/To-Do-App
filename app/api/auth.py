@@ -4,7 +4,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.db.database import run
-from app.schemas.accounts import ChangePassword, Credentials, Refresh, Registration
+from app.schemas.accounts import (
+    ChangePassword, Credentials, Refresh, Registration,
+)
 from app.services import accounts
 
 router = APIRouter(prefix="/auth", tags=["Авторизация"])

@@ -29,12 +29,14 @@ class ApiTest(unittest.IsolatedAsyncioTestCase):
     async def signup(self, login):
         data = {"login": login, "password": "example123"}
         response = await self.client.post(
-            "/auth/register", json=dict(data, first_name="Иван", last_name="Ем")
+            "/auth/register",
+            json=dict(data, first_name="Иван", last_name="Ем")
         )
         self.assertEqual(response.status_code, 201)
         self.assertNotIn("password_hash", response.json())
         tokens = (await self.client.post("/auth/login", json=data)).json()
-        self.client.headers["Authorization"] = "Bearer " + tokens["access_token"]
+        access = tokens["access_token"]
+        self.client.headers["Authorization"] = f"Bearer {access}"
         return tokens
 
     async def test_password_and_refresh(self):
@@ -42,12 +44,14 @@ class ApiTest(unittest.IsolatedAsyncioTestCase):
         data = {"refresh_token": self.tokens["refresh_token"]}
         new = await post("/auth/refresh", json=data)
         self.assertEqual(new.status_code, 200)
-        self.assertEqual((await post("/auth/refresh", json=data)).status_code, 401)
+        rejected = await post("/auth/refresh", json=data)
+        self.assertEqual(rejected.status_code, 401)
         change = {"old_password": "example123", "new_password": "newpass123"}
         result = await self.client.patch("/auth/password", json=change)
         self.assertEqual(result.status_code, 204)
         data["refresh_token"] = new.json()["refresh_token"]
-        self.assertEqual((await post("/auth/refresh", json=data)).status_code, 401)
+        rejected = await post("/auth/refresh", json=data)
+        self.assertEqual(rejected.status_code, 401)
         for password, code in [("example123", 401), ("newpass123", 200)]:
             data = {"login": "nikita", "password": password}
             response = await post("/auth/login", json=data)
@@ -148,9 +152,10 @@ class ApiTest(unittest.IsolatedAsyncioTestCase):
         from unittest.mock import patch
 
         call = self.request
-        self.assertIsNone((await call("GET", "/forecast"))["estimated_seconds"])
+        forecast = await call("GET", "/forecast")
+        self.assertIsNone(forecast["estimated_seconds"])
         await call("POST", "/categories", 201, name="Проект")
-        with patch("app.services.tasks.time", return_value=1700000000) as clock:
+        with patch("app.services.tasks.time") as clock:
             for i, seconds in enumerate([10, 30, 5000], start=1):
                 clock.return_value = 1700000000
                 await call("POST", "/tasks", 201, title=str(i), category_id=1)

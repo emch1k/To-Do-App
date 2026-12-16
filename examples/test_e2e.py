@@ -19,7 +19,8 @@ class EndToEnd(unittest.TestCase):
             data = {"title": "Купить молоко", "category_id": category["id"]}
             task = client.post("/tasks", json=data).json()
             url = f"/tasks/{task['id']}"
-            client.patch(url + "/status", json={"done": True}).raise_for_status()
+            result = client.patch(url + "/status", json={"done": True})
+            result.raise_for_status()
             rows = client.get("/tasks?done=true").json()
             self.assertEqual([row["id"] for row in rows], [task["id"]])
             self.assertIsNotNone(rows[0]["completed_at"])

@@ -1,7 +1,7 @@
 """accounts
 
 Revision ID: 77523c452643
-Revises: 
+Revises:
 Create Date: 2026-12-15 07:26:42.149068
 
 """
@@ -20,7 +20,8 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
-    op.create_table('users',
+    op.create_table(
+        'users',
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('first_name', sa.String(), nullable=False),
         sa.Column('last_name', sa.String(), nullable=False),
@@ -29,7 +30,8 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint('id'),
         sa.UniqueConstraint('login')
     )
-    op.create_table('categories',
+    op.create_table(
+        'categories',
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('user_id', sa.Integer(), nullable=False),
         sa.Column('name', sa.String(), nullable=False),
@@ -37,7 +39,8 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint('id'),
         sa.UniqueConstraint('user_id', 'name')
     )
-    op.create_table('tokens',
+    op.create_table(
+        'tokens',
         sa.Column('digest', sa.String(), nullable=False),
         sa.Column('user_id', sa.Integer(), nullable=False),
         sa.Column('refresh', sa.Boolean(), nullable=False),
@@ -45,7 +48,9 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(['user_id'], ['users.id'], ),
         sa.PrimaryKeyConstraint('digest')
     )
-    op.create_index(op.f('ix_tokens_user_id'), 'tokens', ['user_id'], unique=False)
+    op.create_index(
+        op.f('ix_tokens_user_id'), 'tokens', ['user_id'], unique=False
+    )
 
 
 def downgrade() -> None:
