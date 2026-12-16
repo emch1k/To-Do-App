@@ -1,9 +1,9 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated
 
 from pydantic import (
     AwareDatetime, BaseModel, ConfigDict, Field, StrictBool, StringConstraints,
-    model_validator,
+    field_validator, model_validator,
 )
 
 from app.schemas.accounts import Input, Name
@@ -65,3 +65,12 @@ class TaskOut(BaseModel):
     created_at: datetime
     completed_at: datetime | None
     done: bool
+
+    @field_validator("due_at", "created_at", "completed_at", mode="before")
+    @classmethod
+    def from_unix_seconds(cls, value):
+        # SQLite хранит секунды даже для дат, которые Pydantic
+        # автоматически интерпретирует как миллисекунды.
+        if isinstance(value, int):
+            return datetime.fromtimestamp(value, tz=UTC)
+        return value

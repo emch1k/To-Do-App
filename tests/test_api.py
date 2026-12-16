@@ -98,6 +98,19 @@ class ApiTest(unittest.IsolatedAsyncioTestCase):
         await call("DELETE", url, 204)
         await call("GET", url, 404)
 
+    async def test_deadline_in_utc(self):
+        call = self.request
+        deadline = "2700-01-01T00:00:00Z"
+        task = await call("POST", "/tasks", 201, title="А", due_at=deadline)
+        self.assertEqual(task["due_at"], deadline)
+        url = f"/tasks/{task['id']}"
+        self.assertEqual((await call("GET", url))["due_at"], deadline)
+        await call("PATCH", url, due_at="2700-01-02T01:00:00+03:00")
+        rows = await call("GET", "/tasks")
+        self.assertEqual(rows[0]["due_at"], "2700-01-01T22:00:00Z")
+        cleared = await call("PATCH", url, due_at=None)
+        self.assertIsNone(cleared["due_at"])
+
     async def test_filters_and_order(self):
         call = self.request
         await call("POST", "/categories", 201, name="Учёба")
